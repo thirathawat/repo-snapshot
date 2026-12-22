@@ -4,7 +4,9 @@ package object
 import (
 	"crypto/sha1"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"strings"
 )
 
 // Type is the type of an object, as Git names it.
@@ -30,6 +32,16 @@ func (o Object) Hash() Hash {
 	digest.Write(fmt.Appendf(nil, "%s %d\x00", o.Type, len(o.Data)))
 	digest.Write(o.Data)
 	return Hash(digest.Sum(nil))
+}
+
+// TagTarget returns the hash of the object that a tag names.
+func (o Object) TagTarget() (Hash, error) {
+	firstLine, _, _ := strings.Cut(string(o.Data), "\n")
+	text, found := strings.CutPrefix(firstLine, "object ")
+	if !found {
+		return Hash{}, errors.New("the tag has no object")
+	}
+	return ParseHash(text)
 }
 
 // Hash is the SHA-1 hash that identifies an object.

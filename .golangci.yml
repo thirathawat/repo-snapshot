@@ -21,6 +21,9 @@ linters:
   settings:
     errcheck:
       check-blank: true
+      # By the time the program closes the body of a response, it has read everything that it needs.
+      exclude-functions:
+        - (io.ReadCloser).Close
     errorlint:
       errorf: false
     godoclint:

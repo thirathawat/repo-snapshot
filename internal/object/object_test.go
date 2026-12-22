@@ -42,3 +42,20 @@ func TestParseHashRejectsInvalidText(t *testing.T) {
 		}
 	}
 }
+
+func TestTagTarget(t *testing.T) {
+	const want = "ce013625030ba8dba906f756967f9e9ca394464a"
+	tag := Object{Type: Tag, Data: []byte("object " + want + "\ntype commit\ntag v1\n")}
+	if got, err := tag.TagTarget(); err != nil || got.String() != want {
+		t.Errorf("TagTarget() = %s, %v, want %s", got, err, want)
+	}
+}
+
+func TestTagTargetRejectsCorruptTag(t *testing.T) {
+	for _, data := range []string{"", "type commit\n", "object ce01362\ntype commit\n"} {
+		tag := Object{Type: Tag, Data: []byte(data)}
+		if got, err := tag.TagTarget(); err == nil {
+			t.Errorf("TagTarget() of %q = %s, want an error", data, got)
+		}
+	}
+}

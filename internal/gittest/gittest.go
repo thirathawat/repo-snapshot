@@ -2,6 +2,8 @@
 package gittest
 
 import (
+	"net/http/cgi"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"slices"
@@ -23,8 +25,7 @@ func Run(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	cmd.Env = append(environWithoutGit(),
-		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "XDG_CONFIG_HOME="+os.DevNull,
+	cmd.Env = append(isolatedEnviron(),
 		"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com", "GIT_AUTHOR_DATE=2026-01-01T00:00:00Z",
 		"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com", "GIT_COMMITTER_DATE=2026-01-01T00:00:00Z",
 	)
@@ -37,9 +38,27 @@ func Run(t *testing.T, dir string, args ...string) string {
 	return string(output)
 }
 
-// environWithoutGit returns the environment without the variables that can point git at another repository.
-func environWithoutGit() []string {
-	return slices.DeleteFunc(os.Environ(), func(variable string) bool {
+// Serve starts an HTTP server for the repository in dir and returns the URL of the repository.
+func Serve(t *testing.T, dir string) string {
+	t.Helper()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(&cgi.Handler{
+		Path: git,
+		Args: []string{"http-backend"},
+		Env:  append(isolatedEnviron(), "GIT_PROJECT_ROOT="+dir, "GIT_HTTP_EXPORT_ALL=1"),
+	})
+	t.Cleanup(server.Close)
+	return server.URL + "/.git"
+}
+
+// isolatedEnviron returns the environment without the user's configuration of git, and without the variables that can
+// point git at another repository.
+func isolatedEnviron() []string {
+	environ := slices.DeleteFunc(os.Environ(), func(variable string) bool {
 		return strings.HasPrefix(variable, "GIT_")
 	})
+	return append(environ, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "XDG_CONFIG_HOME="+os.DevNull)
 }
