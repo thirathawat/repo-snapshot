@@ -4,7 +4,6 @@ package object
 import (
 	"crypto/sha1"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"strings"
 )
@@ -34,12 +33,22 @@ func (o Object) Hash() Hash {
 	return Hash(digest.Sum(nil))
 }
 
+// CommitTree returns the hash of the tree that holds the files of a commit.
+func (o Object) CommitTree() (Hash, error) {
+	return o.firstReference("tree")
+}
+
 // TagTarget returns the hash of the object that a tag names.
 func (o Object) TagTarget() (Hash, error) {
+	return o.firstReference("object")
+}
+
+// firstReference returns the hash on the first line, which must have the given key.
+func (o Object) firstReference(key string) (Hash, error) {
 	firstLine, _, _ := strings.Cut(string(o.Data), "\n")
-	text, found := strings.CutPrefix(firstLine, "object ")
+	text, found := strings.CutPrefix(firstLine, key+" ")
 	if !found {
-		return Hash{}, errors.New("the tag has no object")
+		return Hash{}, fmt.Errorf("the %s doesn't start with its %s", o.Type, key)
 	}
 	return ParseHash(text)
 }
