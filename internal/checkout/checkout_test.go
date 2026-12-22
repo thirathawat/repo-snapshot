@@ -241,20 +241,9 @@ func TestCleanUpKeepsFileInPlaceOfDirectory(t *testing.T) {
 }
 
 func TestCleanUpReportsDirectoryThatStays(t *testing.T) {
-	parent := t.TempDir()
-	dir := filepath.Join(parent, "a")
-	if err := os.Mkdir(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(parent, 0o555); err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := os.Chmod(parent, 0o755); err != nil {
-			t.Error(err)
-		}
-	}()
-	if err := cleanUp(dir, dir); err == nil {
+	t.Chdir(t.TempDir())
+	// The system never removes ".", even for root.
+	if err := cleanUp(".", "."); err == nil {
 		t.Error("cleanUp() succeeded, want an error")
 	}
 }
